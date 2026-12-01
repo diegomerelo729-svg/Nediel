@@ -22,8 +22,6 @@ jobs:
 
       - name: Preparar Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)
           if [ -z "$SDKMANAGER" ]; then
             echo "No se encontró sdkmanager"
@@ -37,18 +35,31 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Descomprimir proyecto
+      - name: Encontrar y descomprimir ZIP
         run: |
           mkdir -p extracted
-          unzip -o CREADOR_X_v1.0_CORREGIDO.zip -d extracted
+          ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" -not -path "./.git/*" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No se encontró ningún archivo ZIP."
+            echo "Archivos disponibles:"
+            ls -la
+            exit 1
+          fi
+
+          echo "ZIP encontrado: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d extracted
 
       - name: Encontrar proyecto
         run: |
           PROJECT_FILE=$(find extracted -type f -name settings.gradle | head -n 1)
+
           if [ -z "$PROJECT_FILE" ]; then
-            echo "No se encontró settings.gradle"
+            echo "ERROR: No se encontró settings.gradle"
+            find extracted -maxdepth 4 -type f
             exit 1
           fi
+
           echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
 
       - name: Construir APK
